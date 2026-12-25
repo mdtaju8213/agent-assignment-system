@@ -1,0 +1,81 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+  LOW
+
+  @@map("request_priority")
+}
+
+enum RequestStatus {
+  UNASSIGNED
+  ASSIGNED
+
+  @@map("request_status")
+}
+
+model Agent {
+  id            Int          @id @default(autoincrement())
+  name          String
+  email         String       @unique(map: "Agent_email_key")
+  capacityHours Float
+  active        Boolean      @default(true)
+  skills        AgentSkill[]
+  assignments   Assignment[]
+  requests      Request[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@map("agent")
+}
+
+model AgentSkill {
+  id      Int    @id @default(autoincrement())
+  name    String
+  agentId Int
+  agent   Agent  @relation(fields: [agentId], references: [id], onDelete: Cascade, map: "AgentSkill_agentId_fkey")
+
+  @@unique([agentId, name], map: "AgentSkill_agentId_name_key")
+  @@map("agentskill")
+}
+
+model Assignment {
+  id          Int      @id @default(autoincrement())
+  requestId   Int      @unique(map: "Assignment_requestId_key")
+  agentId     Int
+  effortHours Float
+  createdAt   DateTime @default(now())
+  agent       Agent    @relation(fields: [agentId], references: [id], map: "Assignment_agentId_fkey")
+  request     Request  @relation(fields: [requestId], references: [id], map: "Assignment_requestId_fkey")
+
+  @@index([agentId], map: "Assignment_agentId_fkey")
+  @@map("assignment")
+}
+
+model Request {
+  id               Int             @id @default(autoincrement())
+  title            String
+  description      String?
+  skill            String
+  priority         Priority
+  effortHours      Float
+  status           RequestStatus   @default(UNASSIGNED)
+  unassignedReason String?
+  assignedAgentId  Int?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  assignment       Assignment?
+  assignedAgent    Agent?          @relation(fields: [assignedAgentId], references: [id], map: "Request_assignedAgentId_fkey")
+
+  @@index([assignedAgentId], map: "Request_assignedAgentId_fkey")
+  @@map("request")
+}
